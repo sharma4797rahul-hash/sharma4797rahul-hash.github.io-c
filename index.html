@@ -6,29 +6,46 @@
 <title>Hinglish Dubber</title>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#eaf0f7;--ink:#13233f;--mut:#5b6b85;--card:#fff;--acc:#f77f00;--acc2:#1b4fd8;--line:#cfd9e8}
+:root{--bg:#eaf0f7;--ink:#13233f;--mut:#5b6b85;--card:#fff;--acc:#f77f00;--acc2:#1b4fd8;--line:#cfd9e8;--ok:#1a7f45;--bad:#b3261e}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Bricolage Grotesque",system-ui,sans-serif;padding:20px 16px 60px}
 main{max-width:640px;margin:0 auto;display:grid;gap:16px}
 h1{font-size:2.2rem;font-weight:800;margin:8px 0 0;letter-spacing:-.02em}
-p.sub{margin:0;color:var(--mut)}
+p{margin:0}
+.sub{color:var(--mut)}
 section{background:var(--card);border:2px solid var(--ink);border-radius:18px;padding:16px;box-shadow:5px 5px 0 var(--ink)}
 h2{margin:0 0 10px;font-size:1.1rem}
 label{display:block;font-weight:600;margin:10px 0 4px}
 input[type=text],input[type=file],select{width:100%;padding:10px;border:2px solid var(--line);border-radius:10px;font:inherit;background:#fff;color:var(--ink)}
-button{font:inherit;font-weight:700;border:2px solid var(--ink);background:var(--acc);color:#fff;padding:10px 16px;border-radius:12px;cursor:pointer}
-button.alt{background:#fff;color:var(--ink)}
+.btn,button{font:inherit;font-weight:700;border:2px solid var(--ink);background:var(--acc);color:#fff;padding:9px 14px;border-radius:12px;cursor:pointer;text-decoration:none;display:inline-block;text-align:center}
+.btn.alt,button.alt{background:#fff;color:var(--ink)}
+button.danger{background:#fff;color:var(--bad);border-color:var(--bad)}
 button:disabled{opacity:.5;cursor:not-allowed}
-button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
-.row{display:flex;gap:8px;align-items:center}
-.row select{flex:1}
+.btn:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row.tight select{flex:1;min-width:0}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+details{margin-top:10px;color:var(--mut)}
+summary{cursor:pointer}
+video{width:100%;border-radius:12px;border:2px solid var(--ink);background:#000;margin-top:10px}
+.bar{height:16px;border-radius:99px;border:2px solid var(--ink);background:#fff;overflow:hidden;margin:6px 0}
+.bar>i{display:block;height:100%;width:0;background:var(--acc);transition:width .4s}
+.bar.err>i{background:var(--bad)}
+.pct{display:flex;justify-content:space-between;font-weight:600}
+#steps{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px}
+#steps li{color:var(--mut);padding-left:26px;position:relative}
+#steps li::before{content:"";position:absolute;left:2px;top:6px;width:14px;height:14px;border-radius:50%;border:2px solid var(--line);background:#fff}
+#steps li.now{color:var(--ink);font-weight:700}
+#steps li.now::before{border-color:var(--acc);background:var(--acc)}
+#steps li.done{color:var(--ok)}
+#steps li.done::before{border-color:var(--ok);background:var(--ok)}
 .spk{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
 .spk b{color:var(--acc2)}
 .spk small{display:block;color:var(--mut)}
-#status{font-weight:600}
-.err{color:#b3261e}
-video{width:100%;border-radius:12px;border:2px solid var(--ink);background:#000}
+.err{color:var(--bad)}
+.ok{color:var(--ok)}
 [hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){.bar>i{transition:none}}
 </style>
 </head>
 <body>
@@ -40,66 +57,238 @@ video{width:100%;border-radius:12px;border:2px solid var(--ink);background:#000}
 
   <section>
     <h2>1. Connect to Colab</h2>
-    <label for="server">Server URL from your Colab cell</label>
-    <input type="text" id="server" placeholder="https://something.trycloudflare.com" autocomplete="off">
-    <div style="margin-top:10px"><button id="connect">Connect</button></div>
-    <p id="connmsg" class="sub"></p>
+    <label for="server">Link from your Colab cell</label>
+    <input type="text" id="server" placeholder="https://something.trycloudflare.com" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div class="actions">
+      <button id="connect">Connect</button>
+      <button id="paste" class="alt">Paste</button>
+      <button id="clear" class="danger">Clear link</button>
+      <a id="colab" class="btn alt" href="https://colab.research.google.com/" target="_blank" rel="noopener">Open Colab</a>
+    </div>
+    <p id="connmsg" class="sub" style="margin-top:8px"></p>
+    <details>
+      <summary>Open my own notebook instead</summary>
+      <label for="nb">Notebook link</label>
+      <input type="text" id="nb" placeholder="https://colab.research.google.com/drive/..." autocomplete="off" autocapitalize="off" spellcheck="false">
+      <div class="actions"><button id="savenb" class="alt">Save notebook link</button></div>
+    </details>
   </section>
 
   <section id="s2" hidden>
-    <h2>2. Upload your video</h2>
-    <input type="file" id="video" accept="video/*">
-    <div style="margin-top:10px"><button id="analyze">Scan video</button></div>
+    <h2>2. Choose your video</h2>
+    <input type="file" id="video" accept="video/*" aria-label="Video file">
+    <video id="preview" controls playsinline hidden></video>
+    <div class="actions"><button id="analyze">Scan video</button></div>
+  </section>
+
+  <section id="sp" hidden>
+    <h2 id="phase">Progress</h2>
+    <div class="pct"><span id="stage">Waiting</span><span id="pct">0%</span></div>
+    <div class="bar" id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="fill"></i></div>
+    <ul id="steps"></ul>
   </section>
 
   <section id="s3" hidden>
-    <h2>3. Pick the leads</h2>
+    <h2>3. Pick the leads and voices</h2>
     <p class="sub" id="lang"></p>
     <div id="speakers"></div>
     <label for="mv">Male lead voice</label>
-    <div class="row"><select id="mv"></select><button class="alt" data-play="mv">Listen</button></div>
+    <div class="row tight"><select id="mv"></select><button class="alt" data-play="mv">Listen</button></div>
     <label for="fv">Female lead voice</label>
-    <div class="row"><select id="fv"></select><button class="alt" data-play="fv">Listen</button></div>
+    <div class="row tight"><select id="fv"></select><button class="alt" data-play="fv">Listen</button></div>
     <audio id="player" hidden></audio>
-    <p class="sub">Everyone else gets a voice automatically.</p>
-    <button id="dub">Dub this video</button>
+    <p class="sub" style="margin-top:8px">Everyone else gets a voice automatically.</p>
+    <div class="actions"><button id="dub">Dub this video</button></div>
   </section>
 
   <section id="s4" hidden>
-    <h2>Progress</h2>
-    <p id="status">Waiting</p>
-    <div id="out" hidden>
-      <video id="result" controls playsinline></video>
-      <p><a id="dl" download="dubbed.mp4">Download dubbed video</a></p>
+    <h2>4. Your dubbed video</h2>
+    <video id="result" controls playsinline></video>
+    <div class="actions">
+      <a id="dl" class="btn" download="dubbed.mp4">Download video</a>
+      <button id="again" class="alt">Dub another video</button>
     </div>
   </section>
 </main>
 
 <script>
-let BASE = "", JOB = null, timer = null;
 const $ = id => document.getElementById(id);
+const store = {
+  get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
+  del: k => { try { localStorage.removeItem(k); } catch (e) {} }
+};
+let BASE = "", JOB = null, timer = null, previewUrl = null;
 const api = p => BASE + p;
-const saved = localStorage.getItem("dubber_url");
-if (saved) $("server").value = saved;
 
-function setStatus(t, err) { $("s4").hidden = false; $("status").textContent = t; $("status").className = err ? "err" : ""; }
+/* ---------- saved values ---------- */
+$("server").value = store.get("dubber_url") || "";
+const nbSaved = store.get("dubber_nb");
+if (nbSaved) { $("nb").value = nbSaved; $("colab").href = nbSaved; }
 
+function connMsg(t, cls) { $("connmsg").textContent = t; $("connmsg").className = "sub " + (cls || ""); }
+
+/* ---------- progress helpers ---------- */
+function showProgress(phase) { $("sp").hidden = false; $("phase").textContent = phase; }
+function setBar(p, label, isErr) {
+  $("stage").textContent = label;
+  $("bar").classList.toggle("err", !!isErr);
+  if (p !== null) {
+    const v = Math.max(0, Math.min(100, Math.round(p)));
+    $("fill").style.width = v + "%"; $("pct").textContent = v + "%"; $("bar").setAttribute("aria-valuenow", v);
+  }
+}
+function renderSteps(names, active, allDone) {
+  const ul = $("steps"); ul.innerHTML = "";
+  names.forEach((n, i) => {
+    const li = document.createElement("li"); li.textContent = n;
+    li.className = allDone || i < active ? "done" : (i === active ? "now" : "");
+    ul.append(li);
+  });
+}
+
+/* Each backend stage message maps to a step and a percentage range. */
+const ANALYZE_STEPS = ["Uploading video", "Separating voices from music", "Listening and transcribing", "Detecting speakers", "Working out who is who"];
+const ANALYZE = [
+  { key: "Queued", step: 1, a: 0, b: 0 }, { key: "Extracting", step: 1, a: 0, b: 5 },
+  { key: "Separating", step: 1, a: 5, b: 30 }, { key: "Detecting language", step: 2, a: 30, b: 55 },
+  { key: "Detecting speakers", step: 3, a: 55, b: 75 }, { key: "Working out", step: 4, a: 75, b: 100 },
+  { key: "Ready", step: 5, a: 100, b: 100 }
+];
+const DUB_STEPS = ["Writing natural Hinglish", "Generating voices", "Mixing with the original video"];
+const DUB = [
+  { key: "Writing Hinglish", step: 0, a: 0, b: 40 }, { key: "Speaking", step: 1, a: 40, b: 90 },
+  { key: "Mixing", step: 2, a: 90, b: 100 }, { key: "Done", step: 3, a: 100, b: 100 }
+];
+
+function track(table, names, mapPct, onDone) {
+  clearInterval(timer);
+  let fails = 0;
+  timer = setInterval(async () => {
+    try {
+      const j = await (await fetch(api("/job/" + JOB))).json();
+      fails = 0;
+      if (j.status === "error") { clearInterval(timer); setBar(null, j.stage, true); unlock(); return; }
+      const row = table.find(r => j.stage.startsWith(r.key));
+      let p = 0, step = 0;
+      if (row) {
+        const m = j.stage.match(/(\d+)\/(\d+)/);
+        p = row.a + (row.b - row.a) * (m ? (+m[1] / +m[2]) : 0); step = row.step;
+      }
+      const done = j.status === "ready" || j.status === "done";
+      setBar(done ? 100 : mapPct(p), j.stage); renderSteps(names, step, done);
+      if (done) { clearInterval(timer); onDone(j); }
+    } catch (e) {
+      if (++fails >= 5) {
+        clearInterval(timer); unlock();
+        setBar(null, "Lost connection to Colab. Check the cell is still running, then press Connect again.", true);
+      }
+    }
+  }, 1500);
+}
+
+function lock() { $("analyze").disabled = true; $("dub").disabled = true; }
+function unlock() { $("analyze").disabled = false; $("dub").disabled = false; }
+
+/* ---------- 1. connect / paste / clear ---------- */
 $("connect").onclick = async () => {
-  BASE = $("server").value.trim().replace(/\/+$/, "");
-  $("connmsg").textContent = "Connecting...";
+  let u = $("server").value.trim().replace(/\/+$/, "");
+  if (u && !/^https?:\/\//i.test(u)) u = "https://" + u;
+  BASE = u; $("server").value = u;
+  if (!u) return connMsg("Paste the link from your Colab cell first.", "err");
+  connMsg("Connecting...");
   try {
     await (await fetch(api("/health"))).json();
     const v = (await (await fetch(api("/voices"))).json()).voices;
     for (const id of ["mv", "fv"]) {
-      $(id).innerHTML = "";
-      v.forEach(n => $(id).add(new Option(n, n)));
+      $(id).innerHTML = ""; v.forEach(n => $(id).add(new Option(n, n)));
     }
     $("fv").selectedIndex = Math.min(1, v.length - 1);
-    localStorage.setItem("dubber_url", BASE);
-    $("connmsg").textContent = "Connected. " + v.length + " voices ready.";
+    store.set("dubber_url", BASE);
+    connMsg("Connected. " + v.length + " voices ready.", "ok");
     $("s2").hidden = false;
-  } catch (e) { $("connmsg").textContent = "Could not connect. Check the URL and that the Colab cell is still running."; }
+  } catch (e) {
+    connMsg("Could not connect. The link may be old: press Clear link, run your Colab cell again, and paste the new link.", "err");
+  }
 };
+
+$("paste").onclick = async () => {
+  try { $("server").value = (await navigator.clipboard.readText()).trim(); connMsg("Pasted. Press Connect."); }
+  catch (e) { connMsg("Your browser blocked clipboard access. Paste into the box by hand.", "err"); }
+};
+
+$("clear").onclick = () => {
+  clearInterval(timer);
+  store.del("dubber_url");
+  BASE = ""; JOB = null;
+  $("server").value = "";
+  ["s2", "sp", "s3", "s4"].forEach(id => $(id).hidden = true);
+  connMsg("Link cleared. Run your Colab cell, copy the new link and paste it here.");
+  $("server").focus();
+};
+
+$("savenb").onclick = () => {
+  const v = $("nb").value.trim();
+  if (v) { store.set("dubber_nb", v); $("colab").href = v; }
+  else { store.del("dubber_nb"); $("colab").href = "https://colab.research.google.com/"; }
+};
+
+/* ---------- 2. choose + scan ---------- */
+$("video").onchange = () => {
+  const f = $("video").files[0];
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  if (!f) { $("preview").hidden = true; return; }
+  previewUrl = URL.createObjectURL(f);
+  $("preview").src = previewUrl; $("preview").hidden = false;
+};
+
+function upload(file, onProgress) {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest(), fd = new FormData();
+    fd.append("file", file);
+    x.open("POST", api("/analyze"));
+    x.upload.onprogress = e => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+    x.onload = () => { try { x.status < 300 ? resolve(JSON.parse(x.responseText)) : reject(new Error("Server answered " + x.status)); } catch (e) { reject(e); } };
+    x.onerror = () => reject(new Error("Upload failed"));
+    x.send(fd);
+  });
+}
+
+$("analyze").onclick = async () => {
+  const f = $("video").files[0];
+  if (!f) { showProgress("Progress"); return setBar(null, "Choose a video first.", true); }
+  lock(); $("s3").hidden = true; $("s4").hidden = true;
+  showProgress("Scanning your video");
+  renderSteps(ANALYZE_STEPS, 0, false); setBar(0, "Uploading video", false);
+  try {
+    const r = await upload(f, fr => setBar(fr * 10, "Uploading video " + Math.round(fr * 100) + "%", false));
+    JOB = r.job;
+    track(ANALYZE, ANALYZE_STEPS, p => 10 + p * 0.9, showSpeakers);
+  } catch (e) { setBar(null, "Upload failed. Is the Colab cell still running?", true); unlock(); }
+};
+
+/* ---------- 3. leads and voices ---------- */
+function showSpeakers(j) {
+  unlock();
+  $("s3").hidden = false;
+  $("lang").textContent = "Detected language: " + (j.language || "unknown");
+  const box = $("speakers"); box.innerHTML = "";
+  let maleSet = false, femaleSet = false;
+  j.speakers.forEach(s => {
+    const d = document.createElement("div"); d.className = "spk";
+    const t = document.createElement("div");
+    const b = document.createElement("b"); b.textContent = s.id;
+    t.append(b, " – " + s.role + " (" + s.gender + "), " + s.seconds + "s of speech");
+    const sm = document.createElement("small"); sm.textContent = s.lines.join(" / ");
+    const sel = document.createElement("select"); sel.dataset.spk = s.id;
+    sel.setAttribute("aria-label", "Role of " + s.id);
+    ["Background", "Male lead", "Female lead"].forEach(o => sel.add(new Option(o, o)));
+    if (!maleSet && /\bmale lead\b/i.test(s.role)) { sel.value = "Male lead"; maleSet = true; }
+    else if (!femaleSet && /\bfemale lead\b/i.test(s.role)) { sel.value = "Female lead"; femaleSet = true; }
+    d.append(t, sm, sel); box.append(d);
+  });
+  $("s3").scrollIntoView({ behavior: "smooth", block: "start" });
+}
 
 document.querySelectorAll("[data-play]").forEach(b => b.onclick = () => {
   const p = $("player");
@@ -109,61 +298,33 @@ document.querySelectorAll("[data-play]").forEach(b => b.onclick = () => {
   p.onerror = () => { b.textContent = "Listen"; };
 });
 
-function poll(onReady) {
-  clearInterval(timer);
-  timer = setInterval(async () => {
-    try {
-      const j = await (await fetch(api("/job/" + JOB))).json();
-      setStatus(j.stage, j.status === "error");
-      if (j.status === "error") clearInterval(timer);
-      if (j.status === "ready" || j.status === "done") { clearInterval(timer); onReady(j); }
-    } catch (e) { setStatus("Lost connection to Colab. Is it still running?", true); }
-  }, 2000);
-}
-
-$("analyze").onclick = async () => {
-  const f = $("video").files[0];
-  if (!f) return setStatus("Choose a video first.", true);
-  setStatus("Uploading...");
-  const fd = new FormData(); fd.append("file", f);
-  try {
-    JOB = (await (await fetch(api("/analyze"), { method: "POST", body: fd })).json()).job;
-    poll(showSpeakers);
-  } catch (e) { setStatus("Upload failed.", true); }
-};
-
-function showSpeakers(j) {
-  $("s3").hidden = false;
-  $("lang").textContent = "Detected language: " + (j.language || "unknown");
-  const box = $("speakers"); box.innerHTML = "";
-  j.speakers.forEach(s => {
-    const d = document.createElement("div"); d.className = "spk";
-    const t = document.createElement("div");
-    const b = document.createElement("b"); b.textContent = s.id;
-    t.append(b, " – " + s.role + " (" + s.gender + "), " + s.seconds + "s of speech");
-    const sm = document.createElement("small"); sm.textContent = s.lines.join(" / ");
-    const sel = document.createElement("select"); sel.dataset.spk = s.id;
-    ["Background", "Male lead", "Female lead"].forEach(o => sel.add(new Option(o, o)));
-    d.append(t, sm, sel); box.append(d);
-  });
-}
-
+/* ---------- 4. dub ---------- */
 $("dub").onclick = async () => {
   const picks = [...document.querySelectorAll("[data-spk]")];
   const m = picks.find(s => s.value === "Male lead"), f = picks.find(s => s.value === "Female lead");
-  if (!m || !f) return setStatus("Mark one speaker as Male lead and one as Female lead.", true);
-  $("out").hidden = true;
-  setStatus("Starting...");
+  showProgress("Dubbing");
+  if (!m || !f) return setBar(null, "Mark one speaker as Male lead and one as Female lead.", true);
+  lock(); $("s4").hidden = true;
+  renderSteps(DUB_STEPS, 0, false); setBar(0, "Starting", false);
   const body = { job: JOB, male_speaker: m.dataset.spk, female_speaker: f.dataset.spk,
                  male_voice: $("mv").value, female_voice: $("fv").value };
   try {
-    await fetch(api("/dub"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    poll(() => {
+    const r = await fetch(api("/dub"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error("Server answered " + r.status);
+    track(DUB, DUB_STEPS, p => p, () => {
       const u = api("/result/" + JOB);
-      $("result").src = u; $("dl").href = u; $("out").hidden = false;
-      setStatus("Done.");
+      $("result").src = u; $("dl").href = u;
+      $("s4").hidden = false; unlock();
+      $("s4").scrollIntoView({ behavior: "smooth", block: "start" });
     });
-  } catch (e) { setStatus("Could not start dubbing.", true); }
+  } catch (e) { setBar(null, "Could not start dubbing. Scan the video again.", true); unlock(); }
+};
+
+$("again").onclick = () => {
+  clearInterval(timer); JOB = null;
+  ["sp", "s3", "s4"].forEach(id => $(id).hidden = true);
+  $("video").value = ""; $("preview").hidden = true;
+  $("s2").scrollIntoView({ behavior: "smooth", block: "start" });
 };
 </script>
 </body>
