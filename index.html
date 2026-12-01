@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hinglish Dubber</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eaf0f7;--ink:#13233f;--mut:#5b6b85;--card:#fff;--acc:#f77f00;--acc2:#1b4fd8;--line:#cfd9e8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Bricolage Grotesque",system-ui,sans-serif;padding:20px 16px 60px}
+main{max-width:640px;margin:0 auto;display:grid;gap:16px}
+h1{font-size:2.2rem;font-weight:800;margin:8px 0 0;letter-spacing:-.02em}
+p.sub{margin:0;color:var(--mut)}
+section{background:var(--card);border:2px solid var(--ink);border-radius:18px;padding:16px;box-shadow:5px 5px 0 var(--ink)}
+h2{margin:0 0 10px;font-size:1.1rem}
+label{display:block;font-weight:600;margin:10px 0 4px}
+input[type=text],input[type=file],select{width:100%;padding:10px;border:2px solid var(--line);border-radius:10px;font:inherit;background:#fff;color:var(--ink)}
+button{font:inherit;font-weight:700;border:2px solid var(--ink);background:var(--acc);color:#fff;padding:10px 16px;border-radius:12px;cursor:pointer}
+button.alt{background:#fff;color:var(--ink)}
+button:disabled{opacity:.5;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+.row{display:flex;gap:8px;align-items:center}
+.row select{flex:1}
+.spk{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+.spk b{color:var(--acc2)}
+.spk small{display:block;color:var(--mut)}
+#status{font-weight:600}
+.err{color:#b3261e}
+video{width:100%;border-radius:12px;border:2px solid var(--ink);background:#000}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <h1>Hinglish Dubber</h1>
+    <p class="sub">Upload a video. It gets dubbed into natural Hinglish by models running in your own Colab.</p>
+  </div>
+
+  <section>
+    <h2>1. Connect to Colab</h2>
+    <label for="server">Server URL from your Colab cell</label>
+    <input type="text" id="server" placeholder="https://something.trycloudflare.com" autocomplete="off">
+    <div style="margin-top:10px"><button id="connect">Connect</button></div>
+    <p id="connmsg" class="sub"></p>
+  </section>
+
+  <section id="s2" hidden>
+    <h2>2. Upload your video</h2>
+    <input type="file" id="video" accept="video/*">
+    <div style="margin-top:10px"><button id="analyze">Scan video</button></div>
+  </section>
+
+  <section id="s3" hidden>
+    <h2>3. Pick the leads</h2>
+    <p class="sub" id="lang"></p>
+    <div id="speakers"></div>
+    <label for="mv">Male lead voice</label>
+    <div class="row"><select id="mv"></select><button class="alt" data-play="mv">Listen</button></div>
+    <label for="fv">Female lead voice</label>
+    <div class="row"><select id="fv"></select><button class="alt" data-play="fv">Listen</button></div>
+    <audio id="player" hidden></audio>
+    <p class="sub">Everyone else gets a voice automatically.</p>
+    <button id="dub">Dub this video</button>
+  </section>
+
+  <section id="s4" hidden>
+    <h2>Progress</h2>
+    <p id="status">Waiting</p>
+    <div id="out" hidden>
+      <video id="result" controls playsinline></video>
+      <p><a id="dl" download="dubbed.mp4">Download dubbed video</a></p>
+    </div>
+  </section>
+</main>
+
+<script>
+let BASE = "", JOB = null, timer = null;
+const $ = id => document.getElementById(id);
+const api = p => BASE + p;
+const saved = localStorage.getItem("dubber_url");
+if (saved) $("server").value = saved;
+
+function setStatus(t, err) { $("s4").hidden = false; $("status").textContent = t; $("status").className = err ? "err" : ""; }
+
+$("connect").onclick = async () => {
+  BASE = $("server").value.trim().replace(/\/+$/, "");
+  $("connmsg").textContent = "Connecting...";
+  try {
+    await (await fetch(api("/health"))).json();
+    const v = (await (await fetch(api("/voices"))).json()).voices;
+    for (const id of ["mv", "fv"]) {
+      $(id).innerHTML = "";
+      v.forEach(n => $(id).add(new Option(n, n)));
+    }
+    $("fv").selectedIndex = Math.min(1, v.length - 1);
+    localStorage.setItem("dubber_url", BASE);
+    $("connmsg").textContent = "Connected. " + v.length + " voices ready.";
+    $("s2").hidden = false;
+  } catch (e) { $("connmsg").textContent = "Could not connect. Check the URL and that the Colab cell is still running."; }
+};
+
+document.querySelectorAll("[data-play]").forEach(b => b.onclick = () => {
+  const p = $("player");
+  p.src = api("/sample/" + encodeURIComponent($(b.dataset.play).value));
+  b.textContent = "Loading...";
+  p.oncanplay = () => { b.textContent = "Listen"; p.play(); };
+  p.onerror = () => { b.textContent = "Listen"; };
+});
+
+function poll(onReady) {
+  clearInterval(timer);
+  timer = setInterval(async () => {
+    try {
+      const j = await (await fetch(api("/job/" + JOB))).json();
+      setStatus(j.stage, j.status === "error");
+      if (j.status === "error") clearInterval(timer);
+      if (j.status === "ready" || j.status === "done") { clearInterval(timer); onReady(j); }
+    } catch (e) { setStatus("Lost connection to Colab. Is it still running?", true); }
+  }, 2000);
+}
+
+$("analyze").onclick = async () => {
+  const f = $("video").files[0];
+  if (!f) return setStatus("Choose a video first.", true);
+  setStatus("Uploading...");
+  const fd = new FormData(); fd.append("file", f);
+  try {
+    JOB = (await (await fetch(api("/analyze"), { method: "POST", body: fd })).json()).job;
+    poll(showSpeakers);
+  } catch (e) { setStatus("Upload failed.", true); }
+};
+
+function showSpeakers(j) {
+  $("s3").hidden = false;
+  $("lang").textContent = "Detected language: " + (j.language || "unknown");
+  const box = $("speakers"); box.innerHTML = "";
+  j.speakers.forEach(s => {
+    const d = document.createElement("div"); d.className = "spk";
+    const t = document.createElement("div");
+    const b = document.createElement("b"); b.textContent = s.id;
+    t.append(b, " – " + s.role + " (" + s.gender + "), " + s.seconds + "s of speech");
+    const sm = document.createElement("small"); sm.textContent = s.lines.join(" / ");
+    const sel = document.createElement("select"); sel.dataset.spk = s.id;
+    ["Background", "Male lead", "Female lead"].forEach(o => sel.add(new Option(o, o)));
+    d.append(t, sm, sel); box.append(d);
+  });
+}
+
+$("dub").onclick = async () => {
+  const picks = [...document.querySelectorAll("[data-spk]")];
+  const m = picks.find(s => s.value === "Male lead"), f = picks.find(s => s.value === "Female lead");
+  if (!m || !f) return setStatus("Mark one speaker as Male lead and one as Female lead.", true);
+  $("out").hidden = true;
+  setStatus("Starting...");
+  const body = { job: JOB, male_speaker: m.dataset.spk, female_speaker: f.dataset.spk,
+                 male_voice: $("mv").value, female_voice: $("fv").value };
+  try {
+    await fetch(api("/dub"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    poll(() => {
+      const u = api("/result/" + JOB);
+      $("result").src = u; $("dl").href = u; $("out").hidden = false;
+      setStatus("Done.");
+    });
+  } catch (e) { setStatus("Could not start dubbing.", true); }
+};
+</script>
+</body>
+</html>
